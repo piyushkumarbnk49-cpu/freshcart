@@ -10,7 +10,7 @@ const app = initializeApp({
 });
 const ADMIN = 'piyushkumarbnk49@gmail.com';
 // Needed only by the Android apps: Firebase > Authentication > Google > Web SDK configuration > Web client ID.
-const WEB_CLIENT_ID = '';
+const WEB_CLIENT_ID = '914170429487-n11t1glciuurc10m11l3gf57q3aab99v.apps.googleusercontent.com';
 const adminApp = new URLSearchParams(location.search).get('app') === 'admin';
 const auth = A.getAuth(app), db = F.getFirestore(app);
 const ST = ['Placed', 'Packed', 'On the way', 'Delivered'];
