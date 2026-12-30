@@ -1,0 +1,82 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null && request.auth.token.email_verified == true; }
+    function isAdmin() { return signedIn() && request.auth.token.email == 'piyushkumarbnk49@gmail.com'; }
+    function isRider() { return signedIn() && exists(/databases/$(database)/documents/staff/$(request.auth.token.email)); }
+
+    match /items/{id} {
+      allow read: if true;
+      allow create, update: if isAdmin()
+        && request.resource.data.keys().hasOnly(['n', 'e', 'r', 's', 'img'])
+        && (!('img' in request.resource.data) || (request.resource.data.img is string
+          && request.resource.data.img.size() <= 150000 && request.resource.data.img.matches('data:image/jpeg;base64,.*')))
+        && request.resource.data.n is string && request.resource.data.n.size() <= 40
+        && request.resource.data.r is int && request.resource.data.r > 0
+        && request.resource.data.s is bool;
+      allow delete: if isAdmin();
+    }
+
+    match /staff/{email} {
+      allow get: if signedIn() && (isAdmin() || request.auth.token.email == email);
+      allow list, write: if isAdmin();
+    }
+
+    // At most one order per minute for each customer.
+    match /limits/{uid} {
+      allow get: if signedIn() && request.auth.uid == uid;
+      allow create: if signedIn() && request.auth.uid == uid && request.resource.data.at == request.time;
+      allow update: if signedIn() && request.auth.uid == uid && request.resource.data.at == request.time
+        && request.time > resource.data.at + duration.value(60, 's');
+    }
+
+    match /orders/{id} {
+      // The price, name and stock of every line are checked against the product list.
+      function line(l) {
+        let p = get(/databases/$(database)/documents/items/$(l.id)).data;
+        return l.keys().hasOnly(['id', 'n', 'r', 'q']) && l.q is int && l.q >= 1 && l.q <= 20
+          && p.s == true && l.r == p.r && l.n == p.n;
+      }
+      function ok(a, i) { return a.size() > i ? line(a[i]) : true; }
+      function amt(a, i) { return a.size() > i ? a[i].r * a[i].q : 0; }
+      function goodLines(a) {
+        return a is list && a.size() >= 1 && a.size() <= 8
+          && ok(a, 0) && ok(a, 1) && ok(a, 2) && ok(a, 3) && ok(a, 4) && ok(a, 5) && ok(a, 6) && ok(a, 7);
+      }
+      function goodTotal(a, total) {
+        let s = amt(a, 0) + amt(a, 1) + amt(a, 2) + amt(a, 3) + amt(a, 4) + amt(a, 5) + amt(a, 6) + amt(a, 7);
+        return s >= 199 && total == s + (s >= 499 ? 0 : 20);
+      }
+
+      allow read: if signedIn() && (isAdmin() || resource.data.uid == request.auth.uid
+        || (resource.data.st == 2 && isRider()));
+
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['uid', 'name', 'phone', 'addr', 'lines', 'total', 'pay', 'st', 'at'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.name is string && request.resource.data.name.size() >= 1 && request.resource.data.name.size() <= 40
+        && request.resource.data.phone is string && request.resource.data.phone.matches('[0-9]{10}')
+        && request.resource.data.addr is string && request.resource.data.addr.size() >= 1 && request.resource.data.addr.size() <= 150
+        && request.resource.data.pay == 'COD' && request.resource.data.st == 0 && request.resource.data.at == request.time
+        && goodLines(request.resource.data.lines) && goodTotal(request.resource.data.lines, request.resource.data.total)
+        && getAfter(/databases/$(database)/documents/limits/$(request.auth.uid)).data.order == id
+        && existsAfter(/databases/$(database)/documents/orders/$(id)/private/code);
+
+      // Admin moves an order to packed, then to on the way.
+      allow update: if isAdmin()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['st'])
+        && request.resource.data.st == resource.data.st + 1 && request.resource.data.st <= 2;
+
+      // Delivery partner can finish an order only with the customer's OTP.
+      allow update: if isRider() && resource.data.st == 2 && request.resource.data.st == 3
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['st', 'otp'])
+        && request.resource.data.otp == get(/databases/$(database)/documents/orders/$(id)/private/code).data.otp;
+
+      match /private/code {
+        allow get: if signedIn() && get(/databases/$(database)/documents/orders/$(id)).data.uid == request.auth.uid;
+        allow create: if signedIn() && getAfter(/databases/$(database)/documents/orders/$(id)).data.uid == request.auth.uid
+          && request.resource.data.otp is string && request.resource.data.otp.matches('[0-9]{6}');
+      }
+    }
+  }
+}

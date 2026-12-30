@@ -47,9 +47,24 @@ const card = (o, ...extra) => h('div', { className: 'c' },
   h('div', { textContent: o.lines.map(l => l.n + ' × ' + l.q).join(', ') }),
   h('small', { textContent: o.name + ', ' + o.phone + ', ' + o.addr }), ...extra);
 
+// Icon guessed from the product name, used until the admin adds a photo.
+const ICONS = [[/sugar|chini|cheeni|salt|namak/, '🧂'], [/rice|chawal/, '🍚'], [/atta|flour|wheat|maida/, '🌾'], [/dal|pulse|chana|rajma/, '🫘'], [/oil|tel|ghee/, '🛢️'], [/tea|chai|coffee/, '🍵'], [/milk|doodh|dahi|curd/, '🥛'], [/paneer|cheese/, '🧀'], [/soap|sabun|surf|detergent/, '🧼'], [/biscuit|cookie/, '🍪'], [/bread/, '🍞'], [/egg|anda/, '🥚'], [/potato|aloo/, '🥔'], [/onion|pyaz/, '🧅'], [/tomato|tamatar/, '🍅'], [/apple|seb/, '🍎'], [/banana|kela/, '🍌'], [/chilli|mirch|masala|haldi|turmeric/, '🌶️'], [/maggi|noodle/, '🍜'], [/chocolate/, '🍫'], [/water|paani/, '💧']];
+const icon = i => ICONS.find(([word]) => new RegExp('\\b(' + word.source + ')', 'i').test(i.n))?.[1] || i.e;
+const picture = i => i.img ? h('img', { src: i.img, alt: i.n, style: 'width:100%;height:100px;object-fit:contain' }) : h('div', { className: 'pic', textContent: icon(i) });
+// Shrinks the chosen photo so it fits inside the product record (no paid file storage needed).
+async function addPhoto(id, file) {
+  if (!file) return;
+  await run(async () => {
+    const bmp = await createImageBitmap(file), k = Math.min(1, 400 / Math.max(bmp.width, bmp.height));
+    const c = h('canvas', { width: Math.round(bmp.width * k), height: Math.round(bmp.height * k) }), g = c.getContext('2d');
+    g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(bmp, 0, 0, c.width, c.height);
+    await F.updateDoc(F.doc(db, 'items', id), { img: c.toDataURL('image/jpeg', 0.75) });
+  }, 'Photo saved.');
+}
+
 function shop(v) {
   v.append(h('h2', { textContent: 'All items' }), h('div', { className: 'grid' }, ...items.map(i => h('div', { className: 'c' },
-    h('div', { className: 'pic', textContent: i.e }), h('b', { textContent: i.n }), h('div', { textContent: '₹' + i.r }),
+    picture(i), h('b', { textContent: i.n }), h('div', { textContent: '₹' + i.r }),
     !i.s ? h('small', { textContent: 'Out of stock' }) : cart[i.id]
       ? h('div', { className: 'row' }, btn('−', () => add(i.id, -1)), h('b', { textContent: cart[i.id] }), btn('+', () => add(i.id, 1), 'p'))
       : btn('ADD', () => add(i.id, 1), 'p')))));
@@ -76,7 +91,8 @@ function admin(v) {
       inp('staff', 'Delivery partner Gmail', { type: 'email' }), h('button', { className: 'p', textContent: 'Add delivery partner' })));
   v.append(h('h2', { textContent: 'Products' }));
   if (!items.length) v.append(btn('Add sample products', () => run(() => { const b = F.writeBatch(db); SAMPLE.forEach(([id, n, e, r]) => b.set(F.doc(db, 'items', id), { n, e, r, s: true })); return b.commit(); }), 'p'));
-  v.append(...items.map(i => h('div', { className: 'row' }, h('span', { className: 'g', textContent: i.e + ' ' + i.n }),
+  v.append(...items.map(i => h('div', { className: 'row' }, h('span', { className: 'g', textContent: (i.img ? '🖼️' : icon(i)) + ' ' + i.n }),
+    h('label', {}, 'Photo ', h('input', { type: 'file', accept: 'image/*', ariaLabel: 'Photo of ' + i.n, style: 'width:14em', onchange: e => addPhoto(i.id, e.target.files[0]) })),
     h('input', { type: 'number', min: 1, value: i.r, ariaLabel: 'Price of ' + i.n, style: 'width:6em', onchange: e => { const r = Math.round(+e.target.value); if (r > 0) run(() => F.updateDoc(F.doc(db, 'items', i.id), { r }), 'Price saved.'); } }),
     btn(i.s ? 'In stock' : 'Out of stock', () => run(() => F.updateDoc(F.doc(db, 'items', i.id), { s: !i.s })), i.s ? 'p' : ''))),
     h('form', { onsubmit: e => { e.preventDefault(); const data = { n: draft.nn.trim(), e: '🛍️', r: Math.round(+draft.nr), s: true }; draft.nn = draft.nr = ''; run(() => F.addDoc(F.collection(db, 'items'), data), 'Product added.'); } },
