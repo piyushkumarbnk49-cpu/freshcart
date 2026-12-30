@@ -1,0 +1,32 @@
+name: Android APK
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.9' }
+      - name: Restore signing key
+        env:
+          KEY: ${{ secrets.KEYSTORE_BASE64 }}
+          PASS: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: |
+          if [ -z "$KEY" ] || [ -z "$PASS" ]; then echo "::error::Add KEYSTORE_BASE64 and KEYSTORE_PASSWORD secrets first"; exit 1; fi
+          printf %s "$KEY" | tr -d '[:space:]' | base64 -d > "$RUNNER_TEMP/key.p12"
+          echo "KEYSTORE_FILE=$RUNNER_TEMP/key.p12" >> "$GITHUB_ENV"
+          echo "KEYSTORE_PASSWORD=$(printf %s "$PASS" | tr -d '[:space:]')" >> "$GITHUB_ENV"
+      - name: Build
+        run: gradle -p android assembleRelease
+      - name: Publish APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp android/app/build/outputs/apk/release/app-release.apk FreshCart.apk
+          gh release delete latest --yes --cleanup-tag || true
+          gh release create latest FreshCart.apk --title "FreshCart Android" --notes "Install FreshCart.apk on your phone."
