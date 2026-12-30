@@ -1,4 +1,4 @@
 <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
-    <background android:drawable="@drawable/bg" />
-    <foreground android:drawable="@drawable/cart" />
+    <background android:drawable="@color/brand" />
+    <foreground android:drawable="@drawable/icon_fg" />
 </adaptive-icon>

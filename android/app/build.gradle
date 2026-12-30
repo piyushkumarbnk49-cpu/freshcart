@@ -3,23 +3,31 @@ plugins { id 'com.android.application' }
 android {
     namespace 'com.freshcart.app'
     compileSdk 35
-    defaultConfig {
-        applicationId 'com.freshcart.app'
-        minSdk 26
-        targetSdk 35
-        versionCode 1
-        versionName '1.0'
-    }
+    defaultConfig { minSdk 26; targetSdk 35; versionCode 1; versionName '1.0' }
+    buildFeatures { buildConfig true }
     signingConfigs {
         // The key lives in GitHub Actions secrets, never in the repository.
         release {
-            storeFile file(System.getenv('KEYSTORE_FILE') ?: 'missing.p12')
+            storeFile System.getenv('KEYSTORE_FILE') ? file(System.getenv('KEYSTORE_FILE')) : null
             storePassword System.getenv('KEYSTORE_PASSWORD')
             keyAlias 'freshcart'
             keyPassword System.getenv('KEYSTORE_PASSWORD')
         }
     }
     buildTypes { release { signingConfig signingConfigs.release } }
+    flavorDimensions 'who'
+    productFlavors {
+        customer {
+            applicationId 'com.freshcart.app'
+            resValue 'string', 'app_name', 'FreshCart'
+            buildConfigField 'String', 'START_URL', '"https://piyushkumarbnk49-cpu.github.io/freshcart/"'
+        }
+        admin {
+            applicationId 'com.freshcart.admin'
+            resValue 'string', 'app_name', 'FreshCart Admin'
+            buildConfigField 'String', 'START_URL', '"https://piyushkumarbnk49-cpu.github.io/freshcart/?app=admin"'
+        }
+    }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
 }
 
