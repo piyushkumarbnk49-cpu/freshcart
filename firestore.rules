@@ -1,14 +1,17 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    function signedIn() { return request.auth != null && request.auth.token.email_verified == true; }
-    function isAdmin() { return signedIn() && request.auth.token.email == 'piyushkumarbnk49@gmail.com'; }
-    function isRider() { return signedIn() && exists(/databases/$(database)/documents/staff/$(request.auth.token.email)); }
+    // Verified email for Google logins, phone number for OTP logins.
+    function me() { return request.auth.token.get('email_verified', false) == true ? request.auth.token.email : request.auth.token.get('phone_number', ''); }
+    function signedIn() { return request.auth != null && me() != ''; }
+    function isAdmin() { return signedIn() && me() == 'piyushkumarbnk49@gmail.com'; }
+    function isRider() { return signedIn() && exists(/databases/$(database)/documents/staff/$(me())); }
 
     match /items/{id} {
       allow read: if true;
       allow create, update: if isAdmin()
-        && request.resource.data.keys().hasOnly(['n', 'e', 'r', 's', 'img'])
+        && request.resource.data.keys().hasOnly(['n', 'e', 'r', 's', 'img', 'c'])
+        && request.resource.data.get('c', '') is string
         && (!('img' in request.resource.data) || (request.resource.data.img is string
           && request.resource.data.img.size() <= 150000 && request.resource.data.img.matches('data:image/jpeg;base64,.*')))
         && request.resource.data.n is string && request.resource.data.n.size() <= 40
@@ -17,8 +20,18 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
+    match /coupons/{code} {
+      allow read: if true;
+      allow create, update: if isAdmin()
+        && request.resource.data.keys().hasOnly(['off', 'min', 'on'])
+        && request.resource.data.off is int && request.resource.data.off > 0
+        && request.resource.data.min is int && request.resource.data.off < request.resource.data.min
+        && request.resource.data.on is bool;
+      allow delete: if isAdmin();
+    }
+
     match /staff/{email} {
-      allow get: if signedIn() && (isAdmin() || request.auth.token.email == email);
+      allow get: if signedIn() && (isAdmin() || me() == email);
       allow list, write: if isAdmin();
     }
 
@@ -40,25 +53,33 @@ service cloud.firestore {
       function ok(a, i) { return a.size() > i ? line(a[i]) : true; }
       function amt(a, i) { return a.size() > i ? a[i].r * a[i].q : 0; }
       function goodLines(a) {
-        return a is list && a.size() >= 1 && a.size() <= 8
-          && ok(a, 0) && ok(a, 1) && ok(a, 2) && ok(a, 3) && ok(a, 4) && ok(a, 5) && ok(a, 6) && ok(a, 7);
+        return a is list && a.size() >= 1 && a.size() <= 7
+          && ok(a, 0) && ok(a, 1) && ok(a, 2) && ok(a, 3) && ok(a, 4) && ok(a, 5) && ok(a, 6);
       }
-      function goodTotal(a, total) {
-        let s = amt(a, 0) + amt(a, 1) + amt(a, 2) + amt(a, 3) + amt(a, 4) + amt(a, 5) + amt(a, 6) + amt(a, 7);
-        return s >= 199 && total == s + (s >= 499 ? 0 : 20);
+      function goodTotal(a, total, code) {
+        let s = amt(a, 0) + amt(a, 1) + amt(a, 2) + amt(a, 3) + amt(a, 4) + amt(a, 5) + amt(a, 6);
+        let full = s + (s >= 499 ? 0 : 20);
+        return s >= 199 && (code == '' ? total == full : couponOk(code, s, total, full));
+      }
+      function couponOk(code, s, total, full) {
+        let c = get(/databases/$(database)/documents/coupons/$(code)).data;
+        return c.on == true && s >= c.min && total == full - c.off;
       }
 
       allow read: if signedIn() && (isAdmin() || resource.data.uid == request.auth.uid
         || (resource.data.st == 2 && isRider()));
 
       allow create: if signedIn()
-        && request.resource.data.keys().hasOnly(['uid', 'name', 'phone', 'addr', 'lines', 'total', 'pay', 'st', 'at'])
+        && request.resource.data.keys().hasOnly(['uid', 'name', 'phone', 'addr', 'lat', 'lng', 'lines', 'total', 'coupon', 'pay', 'st', 'at'])
+        && request.resource.data.lat is number && request.resource.data.lat >= -90 && request.resource.data.lat <= 90
+        && request.resource.data.lng is number && request.resource.data.lng >= -180 && request.resource.data.lng <= 180
+        && request.resource.data.coupon is string
         && request.resource.data.uid == request.auth.uid
         && request.resource.data.name is string && request.resource.data.name.size() >= 1 && request.resource.data.name.size() <= 40
         && request.resource.data.phone is string && request.resource.data.phone.matches('[0-9]{10}')
         && request.resource.data.addr is string && request.resource.data.addr.size() >= 1 && request.resource.data.addr.size() <= 150
         && request.resource.data.pay == 'COD' && request.resource.data.st == 0 && request.resource.data.at == request.time
-        && goodLines(request.resource.data.lines) && goodTotal(request.resource.data.lines, request.resource.data.total)
+        && goodLines(request.resource.data.lines) && goodTotal(request.resource.data.lines, request.resource.data.total, request.resource.data.coupon)
         && getAfter(/databases/$(database)/documents/limits/$(request.auth.uid)).data.order == id
         && existsAfter(/databases/$(database)/documents/orders/$(id)/private/code);
 
@@ -71,6 +92,21 @@ service cloud.firestore {
       allow update: if isRider() && resource.data.st == 2 && request.resource.data.st == 3
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['st', 'otp'])
         && request.resource.data.otp == get(/databases/$(database)/documents/orders/$(id)/private/code).data.otp;
+
+      // The customer can rate a delivered order once.
+      allow update: if signedIn() && resource.data.uid == request.auth.uid && resource.data.st == 3
+        && !('rating' in resource.data)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['rating'])
+        && request.resource.data.rating is int && request.resource.data.rating >= 1 && request.resource.data.rating <= 5;
+
+      // Live location of the delivery partner, visible only for this order.
+      match /private/rider {
+        allow get: if signedIn() && (isAdmin() || get(/databases/$(database)/documents/orders/$(id)).data.uid == request.auth.uid);
+        allow create, update: if isRider() && get(/databases/$(database)/documents/orders/$(id)).data.st == 2
+          && request.resource.data.keys().hasOnly(['lat', 'lng', 'at'])
+          && request.resource.data.lat is number && request.resource.data.lng is number
+          && request.resource.data.at == request.time;
+      }
 
       match /private/code {
         allow get: if signedIn() && get(/databases/$(database)/documents/orders/$(id)).data.uid == request.auth.uid;

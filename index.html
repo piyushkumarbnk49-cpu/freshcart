@@ -1,8 +1,9 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://www.gstatic.com https://apis.google.com; style-src 'unsafe-inline'; img-src data:; connect-src https://*.googleapis.com https://www.gstatic.com; frame-src https://freshcart-2a825.firebaseapp.com; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://www.gstatic.com https://apis.google.com https://www.google.com https://www.recaptcha.net; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://tile.openstreetmap.org; connect-src https://*.googleapis.com https://www.gstatic.com https://www.google.com; frame-src https://freshcart-2a825.firebaseapp.com https://www.google.com https://recaptcha.google.com https://www.recaptcha.net; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="strict-origin-when-cross-origin">
 <title>FreshCart</title>
+<link rel="stylesheet" href="leaflet.css">
 <style>
 body{margin:0;background:#fff;color:#15201a;font:15px/1.45 system-ui,sans-serif}
 header{background:#0c831f;color:#fff;padding:14px 16px}header h1{margin:0;font-size:1.35rem}
@@ -15,8 +16,18 @@ input{width:100%;box-sizing:border-box;min-width:0}button{cursor:pointer}.p{back
 .pic{font-size:3rem;text-align:center;background:#f1f8f3;border-radius:10px}
 .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:8px 0}.g{flex:1;min-width:0}
 form{display:grid;gap:8px;max-width:480px}#msg{background:#e7f5ea;border-radius:10px;padding:10px}#msg:empty{display:none}
+.map{height:220px;border-radius:14px;margin:8px 0;z-index:0}
+.add{color:#0c831f;border-color:#0c831f;background:#eef8f0;font-weight:700}
+.cats{display:grid;grid-template-columns:repeat(auto-fill,minmax(74px,1fr));gap:8px;margin:8px 0}
+.cats button{border:0;background:none;padding:0;font-size:.72rem}.cats i{display:block;font-style:normal;font-size:1.8rem;background:#e7f5ea;border:2px solid transparent;border-radius:14px;padding:8px 0}.cats [aria-pressed=true] i{border-color:#0c831f}
+.offers{display:flex;gap:8px;overflow-x:auto;margin:10px 0}.offer{flex:0 0 auto;background:#e7f5ea;border-radius:14px;padding:14px;font-weight:700}
+.bar{position:fixed;left:16px;right:16px;bottom:12px;max-width:480px;margin:auto;padding:14px;z-index:500}
+.track{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin:10px 0;font-size:.7rem;text-align:center}.track span{border-top:5px solid #dbe5dd}.track .on{border-color:#0c831f;font-weight:700}
+#tabs .p{background:#fff;color:#0c831f;border-color:#fff}.grid .c{display:flex;flex-direction:column;gap:4px;margin:0}.grid .row{margin:0}
 </style></head><body>
 <header><div><h1>FreshCart</h1><small>Cash on Delivery · Delivery in 30 minutes</small><nav id="tabs"></nav></div></header>
 <main><p id="msg" role="status"></p><div id="v">Loading…</div></main>
+<div id="captcha"></div>
+<script src="leaflet.js"></script>
 <script type="module" src="app.js"></script>
 </body></html>
