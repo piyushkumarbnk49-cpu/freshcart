@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://www.gstatic.com https://apis.google.com; style-src 'unsafe-inline'; img-src data:; connect-src https://*.googleapis.com https://www.gstatic.com; frame-src https://freshcart-2a825.firebaseapp.com; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="strict-origin-when-cross-origin">
+<title>FreshCart</title>
+<style>
+body{margin:0;background:#fff;color:#15201a;font:15px/1.45 system-ui,sans-serif}
+header{background:#0c831f;color:#fff;padding:14px 16px}header h1{margin:0;font-size:1.35rem}
+main,header div{max-width:1000px;margin:auto}main{padding:12px 16px 90px}
+button,input,select{font:inherit;border:1px solid #dbe5dd;border-radius:10px;padding:9px 12px;background:#fff;color:#15201a}
+input{width:100%;box-sizing:border-box;min-width:0}button{cursor:pointer}.p{background:#0c831f;color:#fff;border-color:#0c831f;font-weight:700}
+#tabs{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px}
+.c{border:1px solid #dbe5dd;border-radius:14px;padding:12px;margin:8px 0}
+.pic{font-size:3rem;text-align:center;background:#f1f8f3;border-radius:10px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:8px 0}.g{flex:1;min-width:0}
+form{display:grid;gap:8px;max-width:480px}#msg{background:#e7f5ea;border-radius:10px;padding:10px}#msg:empty{display:none}
+</style></head><body>
+<header><div><h1>FreshCart</h1><small>Cash on Delivery · Delivery in 30 minutes</small><nav id="tabs"></nav></div></header>
+<main><p id="msg" role="status"></p><div id="v">Loading…</div></main>
+<script type="module" src="app.js"></script>
+</body></html>
