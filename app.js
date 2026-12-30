@@ -9,6 +9,9 @@ const app = initializeApp({
   messagingSenderId: '914170429487', appId: '1:914170429487:web:278cb2cc3f2880671946da'
 });
 const ADMIN = 'piyushkumarbnk49@gmail.com';
+// Needed only by the Android apps: Firebase > Authentication > Google > Web SDK configuration > Web client ID.
+const WEB_CLIENT_ID = '';
+const adminApp = new URLSearchParams(location.search).get('app') === 'admin';
 const auth = A.getAuth(app), db = F.getFirestore(app);
 const ST = ['Placed', 'Packed', 'On the way', 'Delivered'];
 const SAMPLE = [['atta','Wheat Flour 5 kg','🌾',240],['rice','Rice 5 kg','🍚',310],['dal','Toor Dal 1 kg','🫘',150],['sugar','Sugar 1 kg','🧂',48],['oil','Mustard Oil 1 L','🛢️',165],['tea','Tea 250 g','🍵',120],['milk','Milk 1 L','🥛',62],['soap','Soap','🧼',38]];
@@ -105,11 +108,19 @@ function delivery(v) {
   if (!l.length) v.append(h('p', { textContent: 'Nothing to deliver.' }));
 }
 
+function signInOut() {
+  if (user) return run(() => A.signOut(auth));
+  if (!window.NativeApp) return run(() => A.signInWithPopup(auth, new A.GoogleAuthProvider()));
+  if (!WEB_CLIENT_ID) return say('App sign-in is not set up yet.');
+  window.NativeApp.signIn(WEB_CLIENT_ID);
+}
+window.nativeGoogleToken = token => run(() => A.signInWithCredential(auth, A.GoogleAuthProvider.credential(token)));
+
 function draw() {
   const views = { Shop: shop, ...(user && { 'My orders': mine }), ...(isAdmin && { Admin: admin }), ...(isRider && { Delivery: delivery }) };
   if (!views[view]) view = 'Shop';
   $('tabs').replaceChildren(...Object.keys(views).map(n => btn(n, () => { view = n; say(''); listen(); }, n === view ? 'p' : '')),
-    btn(user ? 'Sign out' : 'Sign in with Google', () => run(() => (user ? A.signOut(auth) : A.signInWithPopup(auth, new A.GoogleAuthProvider())))));
+    btn(user ? 'Sign out' : 'Sign in with Google', () => signInOut()));
   const focus = document.activeElement?.id;
   $('v').replaceChildren(); views[view]($('v'));
   if (focus) $(focus)?.focus();
@@ -134,5 +145,7 @@ A.onAuthStateChanged(auth, async u => {
   isAdmin = !!u && u.email === ADMIN && u.emailVerified;
   isRider = false;
   if (u) isRider = await F.getDoc(F.doc(db, 'staff', u.email)).then(d => d.exists()).catch(() => false);
+  if (adminApp && isAdmin) view = 'Admin';
+  if (adminApp && u && !isAdmin) say('This account is not the shop admin.');
   listen();
 });
